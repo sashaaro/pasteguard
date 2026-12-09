@@ -161,10 +161,83 @@ describe("restoreResponse applies markers through each provider extractor", () =
     });
     const output = result.output as Array<{ arguments: string }>;
 
+    // Arguments are executed downstream, so they are restored without markers.
     expect(JSON.parse(output[0].arguments)).toEqual({
-      nested: { person: `[protected]${person}` },
-      values: ["before", `[protected]${secret}`],
+      nested: { person },
+      values: ["before", secret],
     });
+  });
+
+  test("keeps markers out of Anthropic tool arguments", () => {
+    const response: AnthropicResponse = {
+      id: "msg_test",
+      type: "message",
+      role: "assistant",
+      content: [
+        { type: "text", text: "Calling [[PERSON_1]]" },
+        {
+          type: "tool_use",
+          id: "toolu_1",
+          name: "notify",
+          input: { to: "[[PERSON_1]]", note: "[[API_KEY_SK_1]]" },
+        },
+      ],
+      model: "claude-3-5-sonnet",
+      stop_reason: "tool_use",
+      stop_sequence: null,
+      usage: { input_tokens: 10, output_tokens: 5 },
+    };
+
+    const result = restoreResponse(response, anthropicExtractor, markerConfig, {
+      piiContext: context({ "[[PERSON_1]]": "Jane" }),
+      secretsContext: context({ "[[API_KEY_SK_1]]": "sk-secret" }),
+    });
+
+    expect(result.content[0]).toEqual({ type: "text", text: "Calling [protected]Jane" });
+    expect(result.content[1]).toEqual({
+      type: "tool_use",
+      id: "toolu_1",
+      name: "notify",
+      input: { to: "Jane", note: "sk-secret" },
+    });
+  });
+
+  test("keeps markers out of OpenAI tool-call arguments", () => {
+    const response: OpenAIResponse = {
+      id: "test",
+      object: "chat.completion",
+      created: 0,
+      model: "gpt-4",
+      choices: [
+        {
+          index: 0,
+          message: {
+            role: "assistant",
+            content: "Calling [[PERSON_1]]",
+            tool_calls: [
+              {
+                id: "call_1",
+                type: "function",
+                function: { name: "notify", arguments: '{"to":"[[PERSON_1]]"}' },
+              },
+            ],
+          },
+          finish_reason: "tool_calls",
+        },
+      ],
+    };
+
+    const result = restoreResponse(response, openaiExtractor, markerConfig, {
+      piiContext: context({ "[[PERSON_1]]": "Jane" }),
+    });
+    const message = result.choices[0].message as {
+      content?: string | null;
+      tool_calls?: Array<{ function: { arguments: string } }>;
+    };
+    const argumentsText = message.tool_calls?.[0]?.function.arguments ?? "";
+
+    expect(message.content).toBe("Calling [protected]Jane");
+    expect(JSON.parse(argumentsText)).toEqual({ to: "Jane" });
   });
 
   test("preserves malformed serialized function-call arguments", () => {

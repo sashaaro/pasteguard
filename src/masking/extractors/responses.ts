@@ -181,7 +181,8 @@ export const responsesExtractor: RequestExtractor<ResponsesRequest, ResponsesRes
     let result = response;
     for (const item of collectText(response)) {
       const restored = isResponsesFunctionCallArguments(response, item.path)
-        ? restoreSerializedFunctionCallArguments(item.value, context, formatValue)
+        ? // Arguments are executed downstream: a marker inside them would corrupt the call.
+          restoreSerializedFunctionCallArguments(item.value, context)
         : restorePlaceholders(item.value, context, formatValue);
       result = setAtPath(result, item.path, restored);
     }

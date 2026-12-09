@@ -415,10 +415,8 @@ export const anthropicExtractor: RequestExtractor<AnthropicRequest, AnthropicRes
           const toolUse = block as ToolUseBlock;
           return {
             ...toolUse,
-            input: unmaskAnthropicToolInput(toolUse.input, context, formatValue) as Record<
-              string,
-              unknown
-            >,
+            // Arguments are executed downstream: a marker inside them would corrupt the call.
+            input: unmaskAnthropicToolInput(toolUse.input, context) as Record<string, unknown>,
           };
         }
         return block;

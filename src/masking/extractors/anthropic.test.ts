@@ -843,18 +843,13 @@ describe("Anthropic Text Extractor", () => {
       const toolUse = result.content[1];
 
       expect(result.content[0]).toEqual({ type: "text", text: "Calling for [protected]Alice" });
+      // Tool arguments are executed downstream, so they are restored without markers.
       expect(toolUse).toEqual({
         ...response.content[1],
         input: {
-          contact: "[protected]Alice <[protected]alice@example.com>",
+          contact: "Alice <alice@example.com>",
           nested: {
-            values: [
-              "token [protected]sk-test-value",
-              42,
-              true,
-              null,
-              { note: "Email: [protected]alice@example.com" },
-            ],
+            values: ["token sk-test-value", 42, true, null, { note: "Email: alice@example.com" }],
           },
           "[[PERSON_1]]": "keys stay masked",
         },
