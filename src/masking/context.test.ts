@@ -71,6 +71,46 @@ describe("incrementAndGenerate", () => {
   });
 });
 
+describe("replaceWithPlaceholders markers", () => {
+  const maskEmail = (text: string, options?: { marker?: string }) => {
+    const ctx = createPlaceholderContext();
+    const start = text.indexOf("jane@example.com");
+    const items: TestItem[] = [{ start, end: start + "jane@example.com".length, type: "EMAIL" }];
+    const masked = replaceWithPlaceholders(
+      text,
+      items,
+      ctx,
+      (item: TestItem) => item.type,
+      (type, ctx) => incrementAndGenerate(type, ctx, testPlaceholder),
+      simpleResolveConflicts,
+      undefined,
+      options,
+    );
+    return { masked, ctx };
+  };
+
+  test("keeps a marker that stands before a value out of the mapping", () => {
+    const { masked, ctx } = maskEmail("Mail [protected]jane@example.com", {
+      marker: "[protected]",
+    });
+
+    expect(masked).toBe("Mail [[EMAIL_1]]");
+    expect(ctx.mapping["[[EMAIL_1]]"]).toBe("jane@example.com");
+  });
+
+  test("consumes every marker accumulated in the history", () => {
+    const text = "Mail [protected][protected][protected]jane@example.com";
+
+    expect(maskEmail(text, { marker: "[protected]" }).masked).toBe("Mail [[EMAIL_1]]");
+  });
+
+  test("leaves the text alone when no marker is configured", () => {
+    const { masked } = maskEmail("Mail [protected]jane@example.com");
+
+    expect(masked).toBe("Mail [protected][[EMAIL_1]]");
+  });
+});
+
 describe("replaceWithPlaceholders", () => {
   test("returns original text when no items", () => {
     const ctx = createPlaceholderContext();

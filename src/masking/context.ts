@@ -1,6 +1,18 @@
 import { findPartialPlaceholderStart } from "../masking/placeholders";
 import type { Span } from "./conflict-resolver";
 
+/**
+ * Options that shape how masked text looks to the reader of the response.
+ */
+export interface MaskOptions {
+  /**
+   * Text that marks a restored value. Markers found directly before a masked
+   * value are consumed together with it, so a value that travels back in the
+   * conversation history does not gain another marker on every turn.
+   */
+  marker?: string;
+}
+
 export interface PlaceholderContext {
   mapping: Record<string, string>;
   reverseMapping: Record<string, string>;
@@ -45,6 +57,18 @@ export function restorePlaceholders(
   return result;
 }
 
+/**
+ * Returns the position where a replacement must start, skipping markers that a
+ * previous response put in front of the value.
+ */
+function skipMarkers(text: string, start: number, marker: string): number {
+  let from = start;
+  while (from >= marker.length && text.slice(from - marker.length, from) === marker) {
+    from -= marker.length;
+  }
+  return from;
+}
+
 export function replaceWithPlaceholders<T extends Span>(
   text: string,
   items: T[],
@@ -56,6 +80,7 @@ export function replaceWithPlaceholders<T extends Span>(
   // this call, including ones reused from an existing context (a reused
   // placeholder doesn't raise its counter, so counters alone can't list it).
   usedPlaceholders?: Set<string>,
+  options?: MaskOptions,
 ): string {
   if (items.length === 0) {
     return text;
@@ -89,10 +114,12 @@ export function replaceWithPlaceholders<T extends Span>(
   // This ensures string indices remain valid as we replace
   const sortedByEnd = [...resolved].sort((a, b) => b.start - a.start);
 
+  const marker = options?.marker ?? "";
   let result = text;
   for (const item of sortedByEnd) {
     const placeholder = itemPlaceholders.get(item)!;
-    result = result.slice(0, item.start) + placeholder + result.slice(item.end);
+    const from = marker ? skipMarkers(text, item.start, marker) : item.start;
+    result = result.slice(0, from) + placeholder + result.slice(item.end);
   }
 
   return result;

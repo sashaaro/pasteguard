@@ -7,6 +7,7 @@
  * - Processing streaming chunks with buffering
  */
 
+import { getConfig } from "../config";
 import type { Span } from "../masking/conflict-resolver";
 import {
   createPlaceholderContext,
@@ -86,6 +87,7 @@ export function maskSpans<T extends Span>(
       generatePlaceholder,
       resolveConflicts,
       usedPlaceholders,
+      { marker: markerOption() },
     );
 
     maskedSpans.push({
@@ -139,4 +141,10 @@ export function flushMaskingBuffer(
   formatValue?: (original: string) => string,
 ): string {
   return flushBuffer(buffer, context, (text, ctx) => restorePlaceholders(text, ctx, formatValue));
+}
+
+/** Marker that the response stage puts in front of restored values, if any. */
+function markerOption(): string | undefined {
+  const masking = getConfig().masking;
+  return masking.show_markers ? masking.marker_text : undefined;
 }
