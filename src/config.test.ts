@@ -39,6 +39,7 @@ pii_detection:
         allowlist: [
           { pattern: "You are Claude Code, Anthropic's official CLI for Claude.", regex: false },
         ],
+        decoy: [],
         denylist: [],
       });
       expect(config.logging).toEqual({
@@ -334,6 +335,80 @@ pii_detection:
         { pattern: "ProjectX", type: "PROJECT_NAME", regex: false },
         { pattern: "CUST-\\d{6}", type: "CUSTOMER_ID", regex: true },
       ]);
+    } finally {
+      cleanupConfig(path);
+    }
+  });
+
+  test("accepts masking decoy rules", () => {
+    const path = writeConfig(`
+mode: mask
+providers:
+  openai: {}
+  anthropic: {}
+masking:
+  decoy:
+    - types: [VENDOR, PRODUCT_NAME]
+      from: '[Pp]ostgres Pro(?:fessional)?'
+      to: "Acme Base"
+pii_detection:
+  detector_url: http://localhost:5002
+`);
+
+    try {
+      const config = loadConfig(path);
+
+      expect(config.masking.decoy).toEqual([
+        {
+          types: ["VENDOR", "PRODUCT_NAME"],
+          from: "[Pp]ostgres Pro(?:fessional)?",
+          to: "Acme Base",
+        },
+      ]);
+    } finally {
+      cleanupConfig(path);
+    }
+  });
+
+  test("rejects an invalid decoy regular expression", () => {
+    const path = writeConfig(`
+mode: mask
+providers:
+  openai: {}
+  anthropic: {}
+masking:
+  decoy:
+    - types: [VENDOR]
+      from: "Acme (unclosed"
+      to: "Northwind"
+pii_detection:
+  detector_url: http://localhost:5002
+`);
+
+    try {
+      expect(() => loadConfig(path)).toThrow();
+    } finally {
+      cleanupConfig(path);
+    }
+  });
+
+  test("rejects a decoy rule without entity types", () => {
+    const path = writeConfig(`
+mode: mask
+providers:
+  openai: {}
+  anthropic: {}
+masking:
+  decoy:
+    - types: []
+      from: "Acme"
+      to: "Northwind"
+pii_detection:
+  detector_url: http://localhost:5002
+`);
+
+    try {
+      expect(() => loadConfig(path)).toThrow();
     } finally {
       cleanupConfig(path);
     }

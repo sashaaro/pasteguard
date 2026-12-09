@@ -414,7 +414,8 @@ export const openaiExtractor: RequestExtractor<OpenAIRequest, OpenAIResponse> = 
             ...choice.message,
             content: unmaskContent(choice.message.content, context, formatValue),
             ...(Array.isArray(toolCalls)
-              ? { tool_calls: unmaskToolCalls(toolCalls, context, formatValue) }
+              ? // Arguments are executed downstream: a marker inside them would corrupt the call.
+                { tool_calls: unmaskToolCalls(toolCalls, context) }
               : {}),
           },
         };

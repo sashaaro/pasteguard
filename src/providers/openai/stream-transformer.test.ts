@@ -7,6 +7,7 @@ const defaultConfig: MaskingConfig = {
   show_markers: false,
   marker_text: "[protected]",
   allowlist: [],
+  decoy: [],
   denylist: [],
 };
 const markerConfig: MaskingConfig = {

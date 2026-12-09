@@ -88,9 +88,29 @@ const DenylistPatternSchema = z
     validateRegexPattern(entry.pattern, entry.regex, ctx, "Invalid denylist regex pattern");
   });
 
+const DecoyRuleSchema = z.object({
+  // Entity types the rule applies to, for example VENDOR or PRODUCT_NAME.
+  types: z.array(z.string()).min(1),
+  // Regular expression applied inside the matched value.
+  from: z
+    .string()
+    .min(1)
+    .refine((value) => {
+      try {
+        new RegExp(value);
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Expected a valid regular expression"),
+  // Stand-in text that replaces what the expression matched.
+  to: z.string(),
+});
+
 const MaskingSchema = z.object({
   show_markers: z.boolean().default(false),
   marker_text: z.string().default("[protected]"),
+  decoy: z.array(DecoyRuleSchema).default([]),
   allowlist: z
     .array(AllowlistPatternSchema)
     .default([])
@@ -284,6 +304,8 @@ export type OpenAIProviderConfig = z.infer<typeof OpenAIProviderSchema>;
 export type AnthropicProviderConfig = z.infer<typeof AnthropicProviderSchema>;
 export type CodexProviderConfig = z.infer<typeof CodexProviderSchema>;
 export type LocalProviderConfig = z.infer<typeof LocalProviderSchema>;
+export type DecoyRuleConfig = z.infer<typeof DecoyRuleSchema>;
+
 export type MaskingConfig = z.infer<typeof MaskingSchema>;
 export type AllowlistPattern = z.infer<typeof AllowlistPatternSchema>;
 export type DenylistPattern = z.infer<typeof DenylistPatternSchema>;

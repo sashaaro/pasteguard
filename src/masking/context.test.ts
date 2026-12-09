@@ -71,6 +71,120 @@ describe("incrementAndGenerate", () => {
   });
 });
 
+describe("replaceWithPlaceholders markers", () => {
+  const maskEmail = (text: string, options?: { marker?: string }) => {
+    const ctx = createPlaceholderContext();
+    const start = text.indexOf("jane@example.com");
+    const items: TestItem[] = [{ start, end: start + "jane@example.com".length, type: "EMAIL" }];
+    const masked = replaceWithPlaceholders(
+      text,
+      items,
+      ctx,
+      (item: TestItem) => item.type,
+      (type, ctx) => incrementAndGenerate(type, ctx, testPlaceholder),
+      simpleResolveConflicts,
+      undefined,
+      options,
+    );
+    return { masked, ctx };
+  };
+
+  test("keeps a marker that stands before a value out of the mapping", () => {
+    const { masked, ctx } = maskEmail("Mail [protected]jane@example.com", {
+      marker: "[protected]",
+    });
+
+    expect(masked).toBe("Mail [[EMAIL_1]]");
+    expect(ctx.mapping["[[EMAIL_1]]"]).toBe("jane@example.com");
+  });
+
+  test("consumes every marker accumulated in the history", () => {
+    const text = "Mail [protected][protected][protected]jane@example.com";
+
+    expect(maskEmail(text, { marker: "[protected]" }).masked).toBe("Mail [[EMAIL_1]]");
+  });
+
+  test("leaves the text alone when no marker is configured", () => {
+    const { masked } = maskEmail("Mail [protected]jane@example.com");
+
+    expect(masked).toBe("Mail [protected][[EMAIL_1]]");
+  });
+});
+
+describe("replaceWithPlaceholders decoy rules", () => {
+  const decoyOptions = {
+    decoy: [{ types: ["VENDOR"], from: "Acme Corporation(?: Ltd)?", to: "Northwind" }],
+  };
+
+  const maskVendor = (text: string) => {
+    const ctx = createPlaceholderContext();
+    const start = text.indexOf("Acme Corporation");
+    const items: TestItem[] = [{ start, end: start + "Acme Corporation".length, type: "VENDOR" }];
+    const masked = replaceWithPlaceholders(
+      text,
+      items,
+      ctx,
+      (item: TestItem) => item.type,
+      (type, ctx) => incrementAndGenerate(type, ctx, testPlaceholder),
+      simpleResolveConflicts,
+      undefined,
+      decoyOptions,
+    );
+    return { masked, ctx };
+  };
+
+  test("replaces the matched part with stand-in text", () => {
+    const { masked } = maskVendor("Vendor: Acme Corporation, since 2009");
+
+    expect(masked).toBe("Vendor: Northwind, since 2009");
+  });
+
+  test("registers nothing, so the stand-in cannot be restored", () => {
+    const { ctx } = maskVendor("Vendor: Acme Corporation");
+
+    expect(ctx.mapping).toEqual({});
+    expect(ctx.reverseMapping).toEqual({});
+  });
+
+  test("falls back to a placeholder for types no rule covers", () => {
+    const ctx = createPlaceholderContext();
+    const items: TestItem[] = [{ start: 0, end: 4, type: "PERSON" }];
+    const masked = replaceWithPlaceholders(
+      "Jane owns Acme Corporation",
+      items,
+      ctx,
+      (item: TestItem) => item.type,
+      (type, ctx) => incrementAndGenerate(type, ctx, testPlaceholder),
+      simpleResolveConflicts,
+      undefined,
+      { decoy: [{ ...decoyOptions.decoy[0], types: ["VENDOR"] }] },
+    );
+
+    expect(masked).toBe("[[PERSON_1]] owns Acme Corporation");
+    expect(ctx.mapping["[[PERSON_1]]"]).toBe("Jane");
+  });
+
+  test("uses every configured rule in order", () => {
+    const ctx = createPlaceholderContext();
+    const value = "git@example-vendor.com:team/repo.git";
+    const items: TestItem[] = [{ start: 0, end: value.length, type: "VENDOR_DOMAIN" }];
+    const masked = replaceWithPlaceholders(
+      value,
+      items,
+      ctx,
+      (item: TestItem) => item.type,
+      (type, ctx) => incrementAndGenerate(type, ctx, testPlaceholder),
+      simpleResolveConflicts,
+      undefined,
+      {
+        decoy: [{ types: ["VENDOR_DOMAIN"], from: "example-vendor\\.com", to: "example.com" }],
+      },
+    );
+
+    expect(masked).toBe("git@example.com:team/repo.git");
+  });
+});
+
 describe("replaceWithPlaceholders", () => {
   test("returns original text when no items", () => {
     const ctx = createPlaceholderContext();
