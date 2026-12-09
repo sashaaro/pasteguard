@@ -229,6 +229,7 @@ describe("formatMaskedRequestForLog", () => {
         show_markers: false,
         marker_text: "[protected]",
         allowlist: [],
+        decoy: [],
         denylist: [],
       },
       secrets_detection: {

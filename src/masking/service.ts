@@ -87,7 +87,7 @@ export function maskSpans<T extends Span>(
       generatePlaceholder,
       resolveConflicts,
       usedPlaceholders,
-      { marker: markerOption() },
+      { marker: markerOption(), decoy: getConfig().masking.decoy },
     );
 
     maskedSpans.push({

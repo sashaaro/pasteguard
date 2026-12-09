@@ -4,6 +4,15 @@ import type { Span } from "./conflict-resolver";
 /**
  * Options that shape how masked text looks to the reader of the response.
  */
+/**
+ * Rule that replaces a masked value with stand-in text instead of a placeholder.
+ */
+export interface DecoyRule {
+  types: string[];
+  from: string;
+  to: string;
+}
+
 export interface MaskOptions {
   /**
    * Text that marks a restored value. Markers found directly before a masked
@@ -11,6 +20,12 @@ export interface MaskOptions {
    * conversation history does not gain another marker on every turn.
    */
   marker?: string;
+  /**
+   * Stand-in rules. A value matched by a rule is replaced with the rule output
+   * and never registered in the context, so nothing is restored on the way back
+   * and the reader of the request cannot tell a value was removed.
+   */
+  decoy?: DecoyRule[];
 }
 
 export interface PlaceholderContext {
@@ -57,6 +72,29 @@ export function restorePlaceholders(
   return result;
 }
 
+const REGEX_CACHE = new Map<string, RegExp>();
+
+function compile(pattern: string): RegExp {
+  let compiled = REGEX_CACHE.get(pattern);
+  if (!compiled) {
+    compiled = new RegExp(pattern, "g");
+    REGEX_CACHE.set(pattern, compiled);
+  }
+  return compiled;
+}
+
+/**
+ * Returns the stand-in text for a value, or null when no rule applies.
+ */
+function applyDecoy(rules: DecoyRule[], type: string, value: string): string | null {
+  for (const rule of rules) {
+    if (!rule.types.includes(type)) continue;
+    const replaced = value.replace(compile(rule.from), rule.to);
+    if (replaced !== value) return replaced;
+  }
+  return null;
+}
+
 /**
  * Returns the position where a replacement must start, skipping markers that a
  * previous response put in front of the value.
@@ -88,6 +126,7 @@ export function replaceWithPlaceholders<T extends Span>(
 
   // Resolve conflicts between overlapping items
   const resolved = resolveConflicts(items);
+  const decoys = options?.decoy ?? [];
 
   // First pass: sort by start position ascending to assign placeholders in order
   const sortedByStart = [...resolved].sort((a, b) => a.start - b.start);
@@ -101,6 +140,12 @@ export function replaceWithPlaceholders<T extends Span>(
     let placeholder = context.reverseMapping[originalValue];
 
     if (!placeholder) {
+      const decoyed = decoys.length > 0 ? applyDecoy(decoys, getType(item), originalValue) : null;
+      if (decoyed !== null) {
+        itemPlaceholders.set(item, decoyed);
+        continue;
+      }
+
       placeholder = generatePlaceholder(getType(item), context);
       context.mapping[placeholder] = originalValue;
       context.reverseMapping[originalValue] = placeholder;

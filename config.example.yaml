@@ -50,6 +50,17 @@ masking:
   show_markers: false
   marker_text: "[protected]"
 
+  # Stand-in text instead of a placeholder for the listed entity types.
+  # The stand-in is never stored, so it is not restored in the response: the
+  # provider sees a plausible value and the reply keeps it.
+  # decoy:
+  #   - types: [VENDOR, PRODUCT_NAME]
+  #     from: '[Pp]ostgres Pro(?:fessional)?'
+  #     to: "Acme Base"
+  #   - types: [VENDOR_DOMAIN]
+  #     from: 'example-vendor\\.(?:ru|com)'
+  #     to: "example.com"
+
   # Text patterns that are never masked (protects against false positives)
   # allowlist:
   #   - pattern: "Company Name Inc."
